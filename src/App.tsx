@@ -38,7 +38,7 @@ function App() {
   const [matches, setMatches] = useState(loadMatches);
   // the match the chests-over-time card and the map show (matchKey), or undefined for all of them
   const [picked, setPicked] = useState<string>();
-  // the stretch of match time the chests-over-time chart or the map is pointing at, highlighted on both
+  // the stretch of match time the chests-over-time chart is pointing at, highlighted on the map
   const [moment, setMoment] = useState<Moment>();
   // token odds, chests added by hand and the teammates checkbox (kept in localStorage)
   const [settings, setSettings] = useState(loadSettings);
@@ -281,7 +281,6 @@ function App() {
               includeSquad={includeSquad}
               picked={picked}
               onPick={setPicked}
-              moment={moment}
               onMoment={setMoment}
             />
             <MapCard
@@ -290,7 +289,6 @@ function App() {
               picked={picked}
               onPick={setPicked}
               moment={moment}
-              onMoment={setMoment}
             />
           </>
         )}

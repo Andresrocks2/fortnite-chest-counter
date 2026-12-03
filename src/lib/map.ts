@@ -13,12 +13,11 @@ export const MAP_CENTER = { x: 73.8, y: 15.7 };
 // The part of the image that is land, for the whole-island view.
 export const ISLAND = { x: -780, y: -780, size: 2000 };
 
-// A stretch of match time that the chart or the map points at, for the other one to show. Seconds since the match start;
-// from === to for a single moment, such as one chest or a point on the running total.
+// A stretch of match time the chests-over-time chart points at, for the map to show. Seconds since the match start;
+// from === to for a single moment, such as a point on the running total.
 export interface Moment {
   from: number;
   to: number;
-  source: "chart" | "map";
 }
 
 // The stretch a moment covers on the map: a single moment shows the half minute either side of it.

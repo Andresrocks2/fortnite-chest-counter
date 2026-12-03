@@ -37,15 +37,13 @@ export function TimelineCard({
   includeSquad,
   picked,
   onPick,
-  moment,
   onMoment,
 }: {
   matches: Match[];
   includeSquad: boolean;
   picked?: string; // matchKey, or undefined for all matches; shared with the map
   onPick: (key: string | undefined) => void;
-  moment?: Moment; // what the chart or the map is pointing at, shown on both
-  onMoment: (moment: Moment | undefined) => void;
+  onMoment: (moment: Moment | undefined) => void; // the stretch of the match being hovered, for the map to show
 }) {
   const [view, setView] = useState<View>("minute");
   // newest first, like the table
@@ -99,7 +97,6 @@ export function TimelineCard({
                 bars={minuteBars(matches, includeSquad)}
                 match={match}
                 includeSquad={includeSquad}
-                moment={moment}
                 onMoment={onMoment}
               />
             ) : (
@@ -107,7 +104,6 @@ export function TimelineCard({
                 {...runningTotals(matches, includeSquad)}
                 picked={match && picked}
                 onPick={onPick}
-                moment={moment}
                 onMoment={onMoment}
               />
             )}
@@ -186,13 +182,11 @@ function MinuteChart({
   bars,
   match: picked,
   includeSquad,
-  moment,
   onMoment,
 }: {
   bars: MinuteBar[];
   match?: Match;
   includeSquad: boolean;
-  moment?: Moment;
   onMoment: (moment: Moment | undefined) => void;
 }) {
   const [tip, setTip] = useState<{ index: number; x: number; y: number }>();
@@ -209,8 +203,6 @@ function MinuteChart({
   );
   const every = labelEvery(columns);
   const at = tip?.index;
-  // the minute the map points at, outlined so it can be found
-  const pointed = moment?.source === "map" ? Math.floor(Math.max(0, moment.from) / 60) : undefined;
 
   return (
     <div>
@@ -238,7 +230,7 @@ function MinuteChart({
                 onPointerEnter={(e) => {
                   const box = e.currentTarget.getBoundingClientRect();
                   setTip({ index: i, x: box.left + box.width / 2, y: box.top });
-                  onMoment({ from: i * 60, to: (i + 1) * 60, source: "chart" });
+                  onMoment({ from: i * 60, to: (i + 1) * 60 });
                 }}
                 onPointerLeave={() => {
                   setTip(undefined);
@@ -247,14 +239,13 @@ function MinuteChart({
                 className={cn(
                   "relative flex h-full min-w-1.5 flex-1 flex-col items-center justify-end px-px pb-5",
                   at === i && "bg-foreground/5",
-                  pointed === i && "bg-foreground/10 outline outline-foreground/40",
                 )}
               >
                 <div
                   className={cn(
                     "flex w-full max-w-8 flex-col gap-0.5",
                     faded && "opacity-40",
-                    (at === i || pointed === i) && "brightness-125",
+                    at === i && "brightness-125",
                   )}
                   style={{ height: `${(total(i) / top) * 100}%` }}
                 >
@@ -323,12 +314,10 @@ function RunningChart({
   endSeconds,
   picked,
   onPick,
-  moment,
   onMoment,
 }: ReturnType<typeof runningTotals> & {
   picked?: string;
   onPick: (key: string) => void;
-  moment?: Moment;
   onMoment: (moment: Moment | undefined) => void;
 }) {
   const [tip, setTip] = useState<{ index: number; x: number; y: number }>();
@@ -370,7 +359,7 @@ function RunningChart({
               const index = Math.max(0, Math.min(average.length - 1, Math.round(t / step)));
               const [at, n] = average[index];
               setTip({ index, x: box.left + (at / endSeconds) * box.width, y: box.top + (1 - n / top) * box.height });
-              onMoment({ from: at, to: at, source: "chart" });
+              onMoment({ from: at, to: at });
             }}
             onPointerLeave={() => {
               setTip(undefined);
@@ -407,20 +396,6 @@ function RunningChart({
                 fill="none"
                 stroke="var(--foreground)"
                 strokeWidth={2.5}
-                vectorEffect="non-scaling-stroke"
-                className="pointer-events-none"
-              />
-            )}
-            {/* the moment the map points at */}
-            {!active && moment?.source === "map" && (
-              <line
-                x1={x(moment.from)}
-                x2={x(moment.from)}
-                y1={0}
-                y2={1000}
-                stroke="currentColor"
-                strokeOpacity={0.6}
-                strokeDasharray="4 3"
                 vectorEffect="non-scaling-stroke"
                 className="pointer-events-none"
               />

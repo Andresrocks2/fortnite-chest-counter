@@ -39,14 +39,12 @@ export function MapCard({
   picked,
   onPick,
   moment,
-  onMoment,
 }: {
   matches: Match[];
   includeSquad: boolean;
   picked?: string; // matchKey, shared with the chests-over-time card
   onPick: (key: string | undefined) => void;
-  moment?: Moment; // what the chart or the map is pointing at, shown on both
-  onMoment: (moment: Moment | undefined) => void;
+  moment?: Moment; // what the chests-over-time chart is pointing at
 }) {
   const [zoom, setZoom] = useState<Zoom>("route");
   const mapped = matches.filter((m) => m.map).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
@@ -99,13 +97,12 @@ export function MapCard({
               chests={chests}
               many={!match}
               stretch={stretch}
-              onMoment={onMoment}
             />
             {/* what the highlight shows, or how to get one */}
             <p className="mt-2 h-5 text-sm text-muted-foreground tabular-nums">
               {stretch
                 ? `${at(stretch[0])} to ${at(stretch[1])}: ${formatCount(inWindow, "chest")}${match ? "; the yellow dot is where you were" : ` across ${formatCount(mapped.length, "match")}`}`
-                : "Hover the chests-over-time chart to see that moment here, or hover the map to find it on the chart."}
+                : "Hover the chests-over-time chart to see that moment here."}
             </p>
             <Legend includeSquad={includeSquad} withRoute={!!match} />
           </>
@@ -152,7 +149,6 @@ function IslandMap({
   chests,
   many,
   stretch,
-  onMoment,
 }: {
   view: { x: number; y: number; size: number };
   route: RoutePoint[][]; // pieces, split where the recorder teleported
@@ -160,7 +156,6 @@ function IslandMap({
   chests: ChestSpot[];
   many: boolean; // every match's chests: smaller, see-through dots
   stretch?: [number, number]; // match seconds to highlight
-  onMoment: (moment: Moment | undefined) => void;
 }) {
   const minutes = route.flatMap(byMinute);
   const lastMinute = Math.max(1, ...minutes.map((m) => m.minute));
@@ -171,7 +166,6 @@ function IslandMap({
   // the route inside the highlighted stretch, and where the recorder was at its end
   const litRoute = stretch ? route.map((piece) => piece.filter((p) => lit(p.t))).filter((piece) => piece.length > 1) : [];
   const here = stretch && route.flat().filter((p) => p.t <= stretch[1]).at(-1);
-  const leave = () => onMoment(undefined);
   return (
     <svg
       role="img"
@@ -207,26 +201,19 @@ function IslandMap({
         />
       ))}
       {minutes.map(({ minute, points }, i) => (
-        <g
+        <polyline
           key={i}
-          onPointerEnter={() => onMoment({ from: minute * 60, to: (minute + 1) * 60, source: "map" })}
-          onPointerLeave={leave}
+          points={toPoints(points)}
+          fill="none"
+          stroke="white"
+          strokeOpacity={(stretch ? 0.4 : 1) * (0.35 + (0.65 * minute) / lastMinute)}
+          strokeWidth={2.5}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
         >
-          {/* a wide invisible stroke, so the route is easy to hover */}
-          <polyline points={toPoints(points)} fill="none" stroke="transparent" strokeWidth={12} vectorEffect="non-scaling-stroke" />
-          <polyline
-            points={toPoints(points)}
-            fill="none"
-            stroke="white"
-            strokeOpacity={(stretch ? 0.4 : 1) * (0.35 + (0.65 * minute) / lastMinute)}
-            strokeWidth={2.5}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          >
-            <title>Minute {minute + 1}</title>
-          </polyline>
-        </g>
+          <title>Minute {minute + 1}</title>
+        </polyline>
       ))}
       {litRoute.map((piece, i) => (
         <polyline
@@ -252,8 +239,6 @@ function IslandMap({
           stroke={lit(c.t) ? "white" : many ? "none" : "black"}
           strokeWidth={lit(c.t) ? 2 : 1}
           vectorEffect="non-scaling-stroke"
-          onPointerEnter={() => onMoment({ from: c.t, to: c.t, source: "map" })}
-          onPointerLeave={leave}
         >
           <title>
             {at(c.t)} · {CHEST_KIND_LABEL[c.kind]}
