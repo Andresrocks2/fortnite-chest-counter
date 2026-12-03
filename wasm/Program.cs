@@ -11,7 +11,8 @@ partial class Api
     [JSExport]
     internal static string Count(byte[] bytes)
     {
-        var reader = new ChestReader(ParseMode.Normal, false);
+        // Full, not Normal: player movement (the route on the map) is only read in Full mode. About twice the time, still well under a second on a desktop.
+        var reader = new ChestReader(ParseMode.Full, false);
         var replay = reader.ReadReplay(new MemoryStream(bytes));
         reader.CreditCollapses();
         var me = reader.Me ?? throw new InvalidDataException("could not tell which player recorded this replay");
@@ -32,6 +33,8 @@ partial class Api
             ["chestCountBroken"] = mine.Count(e => e.Destroyed),
             ["teamChestCountSearched"] = team.Count(e => !e.Destroyed),
             ["teamChestCountBroken"] = team.Count(e => e.Destroyed),
+            ["timeline"] = Timeline.Build(reader, mine, team),
+            ["map"] = Timeline.Map(reader, me, mine, team),
         }.ToJsonString();
     }
 }

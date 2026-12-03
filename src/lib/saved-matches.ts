@@ -1,5 +1,5 @@
 import { readJson, writeJson } from "@/lib/storage";
-import type { Match, ReplayFile } from "@/types/match.types";
+import type { Match, MatchMap, ReplayFile, Timeline } from "@/types/match.types";
 
 const MATCHES_KEY = "chest-counter:matches";
 const TIMED_OUT_KEY = "chest-counter:timed-out";
@@ -21,16 +21,46 @@ const COUNTS = [
   "teamChestCountBroken",
 ] as const;
 
-// The entries of a list that are matches; also checks imported files, so the counts must be real numbers.
-export const toMatches = (list: unknown[]) =>
-  list.filter(
-    (m): m is Match =>
-      isReplayFile(m) &&
-      typeof (m as Match).matchId === "string" &&
-      typeof (m as Match).playlist === "string" &&
-      typeof (m as Match).date === "string" &&
-      COUNTS.every((k) => Number.isFinite((m as Match)[k])),
+const TIMES = ["searched", "broken", "teamSearched", "teamBroken"] as const;
+
+const isTimeline = (t: unknown): t is Timeline =>
+  ((t as Timeline)?.from === "match" || (t as Timeline)?.from === "replay") &&
+  Number.isFinite((t as Timeline).endSeconds) &&
+  TIMES.every(
+    (k) =>
+      Array.isArray((t as Timeline)[k]) &&
+      (t as Timeline)[k].every(Number.isFinite),
   );
+
+const numbers = (list: unknown, groupOf: number) =>
+  Array.isArray(list) && list.length % groupOf === 0 && list.every(Number.isFinite);
+
+const isMatchMap = (m: unknown): m is MatchMap =>
+  numbers((m as MatchMap)?.route, 3) &&
+  numbers((m as MatchMap).chests, 4) &&
+  Array.isArray((m as MatchMap).squadRoutes) &&
+  (m as MatchMap).squadRoutes.every((r) => numbers(r, 3));
+
+// The entries of a list that are matches; also checks imported files, so the counts must be real numbers.
+// A broken timeline or map is dropped rather than the whole match, so the counts still add up.
+export const toMatches = (list: unknown[]) =>
+  list
+    .filter(
+      (m): m is Match =>
+        isReplayFile(m) &&
+        typeof (m as Match).matchId === "string" &&
+        typeof (m as Match).playlist === "string" &&
+        typeof (m as Match).date === "string" &&
+        COUNTS.every((k) => Number.isFinite((m as Match)[k])),
+    )
+    .map((m): Match => ({
+      ...m,
+      timeline: m.timeline === undefined || isTimeline(m.timeline) ? m.timeline : undefined,
+      map: m.map === undefined || isMatchMap(m.map) ? m.map : undefined,
+    }));
+
+// Whether a saved match has everything a fresh count gives it, so its replay need not be read again.
+export const hasEverything = (m: Match) => !!m.timeline && !!m.map;
 
 // Matches counted on earlier visits.
 export const loadMatches = () => toMatches(readList(MATCHES_KEY));
