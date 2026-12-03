@@ -11,7 +11,22 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { WhatsNewDialog } from "@/components/update-dialog";
+import { ORIGINAL, THIS_VERSION } from "@/lib/credits";
 import { LIMIT_MS } from "@/lib/parser";
+
+// A link in the dialog text, opening in a new tab.
+function A({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="font-medium text-primary underline-offset-2 hover:underline"
+    >
+      {children}
+    </a>
+  );
+}
 
 // The info button in the top bar: how counting works and what a replay cannot tell.
 export function InfoDialog() {
@@ -76,29 +91,22 @@ export function InfoDialog() {
           </ul>
         </div>
         <div className="grid gap-1.5">
-          <span className="font-medium">Support</span>
+          <span className="font-medium">Credits and support</span>
           <p className="text-muted-foreground">
-            This tool is free and has no ads. If it helped you, you can{" "}
-            <a
-              href="https://buymeacoffee.com/joseae"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              buy me a coffee
-            </a>
-
-            . I make this as a passion project, so donations mostly go
-            toward hosting costs. You can also{" "}
-            <a
-              href="https://github.com/Jose-AE/fortnite-chest-counter"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              star it on GitHub
-            </a>{" "}
-            to show your support.
+            This is a modified version of{" "}
+            <A href={ORIGINAL.site}>{ORIGINAL.name}</A> by {ORIGINAL.author},
+            who built the replay reader, the counting and the page.{" "}
+            {THIS_VERSION.author} added {THIS_VERSION.changes} in{" "}
+            {THIS_VERSION.modified}.
+          </p>
+          <p className="text-muted-foreground">
+            It is free and has no ads. If it helped you, support the original
+            author: <A href={ORIGINAL.coffee}>buy {ORIGINAL.author} a coffee</A>{" "}
+            or <A href={ORIGINAL.source}>star the original on GitHub</A>.
+          </p>
+          <p className="text-muted-foreground">
+            Both are licensed under the GNU AGPL v3.0.{" "}
+            <A href={THIS_VERSION.source}>Source code of this version</A>.
           </p>
         </div>
         <DialogFooter>

@@ -1,4 +1,12 @@
-# Fortnite Chest Counter
+# Fortnite Chest Counter: Over Time
+
+> **A modified version of [Fortnite Chest Counter](https://github.com/Jose-AE/fortnite-chest-counter) by [Jose-AE](https://github.com/Jose-AE).**
+> Changed by Andresrocks2 in December 2026 to add chests over time within a match (per minute and as a running total,
+> one match against your average) and a route map of where you went and where your chests were, linked to the chart.
+> Everything else, including the replay reader and the counting, is Jose-AE's work. If this helps you, please support
+> the original author: [buy Jose-AE a coffee](https://buymeacoffee.com/joseae) or star [the original repository](https://github.com/Jose-AE/fortnite-chest-counter).
+>
+> The original site is [fortnite-chest-counter.vercel.app](https://fortnite-chest-counter.vercel.app/).
 
 ![Fortnite Chest Counter: count every chest you opened, straight from your replay files](public/og.png)
 
@@ -67,11 +75,14 @@ The site deploys on Vercel. [`vercel-build.sh`](vercel-build.sh) installs the .N
 
 The code in this repository is licensed under the [GNU Affero General Public License v3.0](LICENSE). If you copy or change it, including to run it as a website, you must publish your source under the same license.
 
+This repository is a modified copy of [Jose-AE/fortnite-chest-counter](https://github.com/Jose-AE/fortnite-chest-counter), under the same license. The changes made here (December 2026, by Andresrocks2) are in this repository's commit history; the site says it is a modified version and links here for its source.
+
 Some things used here are not covered by that license and stay under their own terms:
 
 - **Icons** are from [Remix Icon](https://remixicon.com), licensed under the Remix Icon License v1.0.
 - **The chest artwork** in the favicon and preview image belongs to Epic Games.
 - **The replay reader** is the [FortniteReplayReader](https://www.nuget.org/packages/FortniteReplayReader) library, MIT licensed.
+- **The island map** on the route map is shown straight from the fan-run [fortnite-api.com](https://fortnite-api.com) (`images/map.png`). The island artwork belongs to Epic Games.
 
 ## Not affiliated with Epic Games
 

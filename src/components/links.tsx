@@ -1,24 +1,25 @@
 import { RiCupFill, RiGithubFill } from "@remixicon/react";
 import { InfoDialog } from "@/components/info-dialog";
+import { ORIGINAL, THIS_VERSION } from "@/lib/credits";
 
 const LINKS = [
   {
-    label: "Source code on GitHub",
-    href: "https://github.com/Jose-AE/fortnite-chest-counter",
+    label: "Source code of this version on GitHub",
+    href: THIS_VERSION.source,
     icon: RiGithubFill,
   },
   {
-    label: "Buy me a coffee",
-    href: "https://buymeacoffee.com/joseae",
+    label: `Support ${ORIGINAL.author}, who made the original Fortnite Chest Counter: buy them a coffee`,
+    href: ORIGINAL.coffee,
     icon: RiCupFill,
   },
 ];
 
-// The author's links, at the right end of the top bar.
+// The source of this version and the original author's coffee link, at the right end of the top bar.
 export function Links() {
   return (
     <nav
-      aria-label="Author links"
+      aria-label="Source code and credits"
       className="flex gap-1"
     >
       <InfoDialog />

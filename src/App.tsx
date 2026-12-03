@@ -27,6 +27,7 @@ import {
   saveTimedOut,
 } from "@/lib/saved-matches";
 import type { Moment } from "@/lib/map";
+import { ORIGINAL, SITE_NAME, THIS_VERSION } from "@/lib/credits";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { summarize } from "@/lib/stats";
 import type { Issue, Match, ReplayFile } from "@/types/match.types";
@@ -212,12 +213,14 @@ function App() {
       />
       {/* slim top bar with the name and the author links, like a fan site header */}
       <header className="sticky top-0 z-30 border-b border-black/40 bg-[#26282c]/95 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-4">
+        <div className="mx-auto flex h-12 max-w-5xl items-center justify-between gap-3 px-4">
           <a href="/" className="flex items-center gap-2">
             <img src="/favicon.png" alt="" className="size-7" />
             {/* the page title lives here, so the headline below can be the number */}
             <h1 className="font-heading text-base font-semibold tracking-tight whitespace-nowrap uppercase sm:text-xl">
-              Fortnite Chest Counter
+              {/* "Fortnite" drops on a phone, so the full name does not push the links off the screen */}
+              <span className="hidden sm:inline">{SITE_NAME}</span>
+              <span className="text-sm sm:hidden">{SITE_NAME.replace(/^Fortnite /, "")}</span>
             </h1>
           </a>
           <Links />
@@ -293,10 +296,26 @@ function App() {
           </>
         )}
 
-        <footer className="pt-2 pb-8 text-center text-xs text-muted-foreground">
-          Fortnite Chest Counter is a fan-made tool. It is not affiliated with,
-          endorsed or sponsored by Epic Games. Fortnite is a trademark of Epic
-          Games, Inc.
+        <footer className="flex flex-col gap-2 pt-2 pb-8 text-center text-xs text-muted-foreground">
+          {/* the notice the AGPL asks of a modified copy run as a website: who changed it, when, and where its source is */}
+          <p>
+            A modified version of{" "}
+            <a href={ORIGINAL.site} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              {ORIGINAL.name}
+            </a>{" "}
+            by {ORIGINAL.author}, changed by {THIS_VERSION.author} in{" "}
+            {THIS_VERSION.modified} to add {THIS_VERSION.changes}. Licensed
+            under the GNU AGPL v3.0;{" "}
+            <a href={THIS_VERSION.source} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              source code of this version
+            </a>
+            .
+          </p>
+          <p>
+            {SITE_NAME} is a fan-made tool. It is not affiliated with, endorsed
+            or sponsored by Epic Games. Fortnite is a trademark of Epic Games,
+            Inc.
+          </p>
         </footer>
       </main>
 
