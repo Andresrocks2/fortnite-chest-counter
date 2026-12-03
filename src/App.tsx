@@ -26,6 +26,7 @@ import {
   saveMatches,
   saveTimedOut,
 } from "@/lib/saved-matches";
+import type { Moment } from "@/lib/map";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { summarize } from "@/lib/stats";
 import type { Issue, Match, ReplayFile } from "@/types/match.types";
@@ -37,6 +38,8 @@ function App() {
   const [matches, setMatches] = useState(loadMatches);
   // the match the chests-over-time card and the map show (matchKey), or undefined for all of them
   const [picked, setPicked] = useState<string>();
+  // the stretch of match time the chests-over-time chart or the map is pointing at, highlighted on both
+  const [moment, setMoment] = useState<Moment>();
   // token odds, chests added by hand and the teammates checkbox (kept in localStorage)
   const [settings, setSettings] = useState(loadSettings);
   // whether teammates' chests count towards the totals and the chart, remembered with the other settings
@@ -273,8 +276,22 @@ function App() {
 
         {matches.length > 0 && (
           <>
-            <TimelineCard matches={matches} includeSquad={includeSquad} picked={picked} onPick={setPicked} />
-            <MapCard matches={matches} includeSquad={includeSquad} picked={picked} onPick={setPicked} />
+            <TimelineCard
+              matches={matches}
+              includeSquad={includeSquad}
+              picked={picked}
+              onPick={setPicked}
+              moment={moment}
+              onMoment={setMoment}
+            />
+            <MapCard
+              matches={matches}
+              includeSquad={includeSquad}
+              picked={picked}
+              onPick={setPicked}
+              moment={moment}
+              onMoment={setMoment}
+            />
           </>
         )}
 

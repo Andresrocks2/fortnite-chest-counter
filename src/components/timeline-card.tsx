@@ -21,6 +21,7 @@ import {
   timedMatches,
   type MinuteBar,
 } from "@/lib/stats";
+import type { Moment } from "@/lib/map";
 import { cn } from "@/lib/utils";
 import type { Match } from "@/types/match.types";
 
@@ -36,11 +37,15 @@ export function TimelineCard({
   includeSquad,
   picked,
   onPick,
+  moment,
+  onMoment,
 }: {
   matches: Match[];
   includeSquad: boolean;
   picked?: string; // matchKey, or undefined for all matches; shared with the map
   onPick: (key: string | undefined) => void;
+  moment?: Moment; // what the chart or the map is pointing at, shown on both
+  onMoment: (moment: Moment | undefined) => void;
 }) {
   const [view, setView] = useState<View>("minute");
   // newest first, like the table
@@ -90,9 +95,21 @@ export function TimelineCard({
               allLabel="the average"
             />
             {view === "minute" ? (
-              <MinuteChart bars={minuteBars(matches, includeSquad)} match={match} includeSquad={includeSquad} />
+              <MinuteChart
+                bars={minuteBars(matches, includeSquad)}
+                match={match}
+                includeSquad={includeSquad}
+                moment={moment}
+                onMoment={onMoment}
+              />
             ) : (
-              <RunningChart {...runningTotals(matches, includeSquad)} picked={match && picked} onPick={onPick} />
+              <RunningChart
+                {...runningTotals(matches, includeSquad)}
+                picked={match && picked}
+                onPick={onPick}
+                moment={moment}
+                onMoment={onMoment}
+              />
             )}
           </>
         )}
@@ -169,10 +186,14 @@ function MinuteChart({
   bars,
   match: picked,
   includeSquad,
+  moment,
+  onMoment,
 }: {
   bars: MinuteBar[];
   match?: Match;
   includeSquad: boolean;
+  moment?: Moment;
+  onMoment: (moment: Moment | undefined) => void;
 }) {
   const [tip, setTip] = useState<{ index: number; x: number; y: number }>();
   // padded to the average's length, so every column has both
@@ -188,6 +209,8 @@ function MinuteChart({
   );
   const every = labelEvery(columns);
   const at = tip?.index;
+  // the minute the map points at, outlined so it can be found
+  const pointed = moment?.source === "map" ? Math.floor(Math.max(0, moment.from) / 60) : undefined;
 
   return (
     <div>
@@ -215,15 +238,24 @@ function MinuteChart({
                 onPointerEnter={(e) => {
                   const box = e.currentTarget.getBoundingClientRect();
                   setTip({ index: i, x: box.left + box.width / 2, y: box.top });
+                  onMoment({ from: i * 60, to: (i + 1) * 60, source: "chart" });
                 }}
-                onPointerLeave={() => setTip(undefined)}
+                onPointerLeave={() => {
+                  setTip(undefined);
+                  onMoment(undefined);
+                }}
                 className={cn(
                   "relative flex h-full min-w-1.5 flex-1 flex-col items-center justify-end px-px pb-5",
                   at === i && "bg-foreground/5",
+                  pointed === i && "bg-foreground/10 outline outline-foreground/40",
                 )}
               >
                 <div
-                  className={cn("flex w-full max-w-8 flex-col gap-0.5", faded && "opacity-40", at === i && "brightness-125")}
+                  className={cn(
+                    "flex w-full max-w-8 flex-col gap-0.5",
+                    faded && "opacity-40",
+                    (at === i || pointed === i) && "brightness-125",
+                  )}
                   style={{ height: `${(total(i) / top) * 100}%` }}
                 >
                   {shown && shown.squad > 0 && (
@@ -291,7 +323,14 @@ function RunningChart({
   endSeconds,
   picked,
   onPick,
-}: ReturnType<typeof runningTotals> & { picked?: string; onPick: (key: string) => void }) {
+  moment,
+  onMoment,
+}: ReturnType<typeof runningTotals> & {
+  picked?: string;
+  onPick: (key: string) => void;
+  moment?: Moment;
+  onMoment: (moment: Moment | undefined) => void;
+}) {
   const [tip, setTip] = useState<{ index: number; x: number; y: number }>();
   const top = niceCeil(Math.max(1, ...lines.map((l) => l.points.at(-1)![1])));
   const x = (t: number) => (t / endSeconds) * 1000;
@@ -331,8 +370,12 @@ function RunningChart({
               const index = Math.max(0, Math.min(average.length - 1, Math.round(t / step)));
               const [at, n] = average[index];
               setTip({ index, x: box.left + (at / endSeconds) * box.width, y: box.top + (1 - n / top) * box.height });
+              onMoment({ from: at, to: at, source: "chart" });
             }}
-            onPointerLeave={() => setTip(undefined)}
+            onPointerLeave={() => {
+              setTip(undefined);
+              onMoment(undefined);
+            }}
           >
             {lines.map((line) => (
               <g key={line.key} className="cursor-pointer" onClick={() => onPick(line.key)}>
@@ -364,6 +407,20 @@ function RunningChart({
                 fill="none"
                 stroke="var(--foreground)"
                 strokeWidth={2.5}
+                vectorEffect="non-scaling-stroke"
+                className="pointer-events-none"
+              />
+            )}
+            {/* the moment the map points at */}
+            {!active && moment?.source === "map" && (
+              <line
+                x1={x(moment.from)}
+                x2={x(moment.from)}
+                y1={0}
+                y2={1000}
+                stroke="currentColor"
+                strokeOpacity={0.6}
+                strokeDasharray="4 3"
                 vectorEffect="non-scaling-stroke"
                 className="pointer-events-none"
               />
