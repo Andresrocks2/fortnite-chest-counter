@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/card";
 import { formatCount, formatLength } from "@/lib/format";
 import {
-  CHEST_KIND_LABEL,
   chestSpots,
   ISLAND,
   isTeammates,
@@ -69,7 +68,7 @@ export function MapCard({
           {mapped.length === 0
             ? "Where you went in a match and where you found your chests."
             : match
-              ? `Your route through this match, from your jump to the end, getting brighter as the match goes on. Each dot is a chest; hover one for when.`
+              ? `Your route through this match, from your jump to the end, getting brighter as the match goes on. Each dot is a chest.`
               : `Every chest ${includeSquad ? "you and your teammates" : "you"} opened or broke in ${formatCount(mapped.length, "match")}. Pick a match to see its route.`}
         </CardDescription>
         {match && (
@@ -239,11 +238,8 @@ function IslandMap({
           stroke={lit(c.t) ? "white" : many ? "none" : "black"}
           strokeWidth={lit(c.t) ? 2 : 1}
           vectorEffect="non-scaling-stroke"
-        >
-          <title>
-            {at(c.t)} · {CHEST_KIND_LABEL[c.kind]}
-          </title>
-        </circle>
+          className="pointer-events-none"
+        />
       ))}
       {start && (
         <circle cx={start.x} cy={start.y} r={dot * 1.6} fill="none" stroke="white" strokeWidth={2.5} vectorEffect="non-scaling-stroke">

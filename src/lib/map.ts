@@ -35,13 +35,6 @@ export interface ChestSpot extends RoutePoint {
   kind: ChestKind;
 }
 
-export const CHEST_KIND_LABEL: Record<ChestKind, string> = {
-  0: "opened by you",
-  1: "broken by you",
-  2: "opened by a teammate",
-  3: "broken by a teammate",
-};
-
 export const isTeammates = (kind: ChestKind) => kind >= 2;
 
 // Faster than anyone moves, even gliding: two points this far apart are a teleport, a reboot or a gap in the replay, not travel.
