@@ -72,6 +72,7 @@ Some things used here are not covered by that license and stay under their own t
 - **Icons** are from [Remix Icon](https://remixicon.com), licensed under the Remix Icon License v1.0.
 - **The chest artwork** in the favicon and preview image belongs to Epic Games.
 - **The replay reader** is the [FortniteReplayReader](https://www.nuget.org/packages/FortniteReplayReader) library, MIT licensed.
+- **The island map** on the route map is shown straight from the fan-run [fortnite-api.com](https://fortnite-api.com) (`images/map.png`). The island artwork belongs to Epic Games.
 
 ## Not affiliated with Epic Games
 

@@ -121,6 +121,124 @@ export function chartBars(
   return [...days.values()].map((entry) => entry.bar);
 }
 
+// Matches whose chest times can be lined up: they have a timeline counted from the match start.
+// Matches saved before timelines existed, or whose replay never sent a match start, are left out.
+export const timedMatches = (matches: Match[]) =>
+  matches.filter((m) => m.timeline?.from === "match");
+
+const chestTimes = (m: Match, includeSquad: boolean) => {
+  const t = m.timeline!;
+  return {
+    you: [...t.searched, ...t.broken].sort((a, b) => a - b),
+    squad: includeSquad
+      ? [...t.teamSearched, ...t.teamBroken].sort((a, b) => a - b)
+      : [],
+  };
+};
+
+// Names one saved match, to pick it out in the charts: its replay file, which no two saved matches share.
+export const matchKey = (m: Match) => `${m.fileName}:${m.fileSize}`;
+
+// One match's chests in each minute, as whole counts (its last minute may be partial), padded to `length` minutes.
+export function matchMinutes(m: Match, includeSquad: boolean, length: number) {
+  const { you, squad } = chestTimes(m, includeSquad);
+  const end = Math.ceil(m.timeline!.endSeconds / 60);
+  const minutes = Array.from({ length: Math.max(length, end) }, (_, minute) => ({
+    minute,
+    you: 0,
+    squad: 0,
+    playing: minute < end, // false after the match ended for the recorder
+  }));
+  const slot = (t: number) => minutes[Math.min(minutes.length - 1, Math.floor(Math.max(0, t) / 60))];
+  for (const t of you) slot(t).you++;
+  for (const t of squad) slot(t).squad++;
+  return minutes;
+}
+
+// One bar of the per-minute chart: minute 0 is the first minute after the match start.
+export interface MinuteBar {
+  minute: number;
+  you: number; // average chests in this minute, per match still being played
+  squad: number; // the same for teammates; 0 when they are not included
+  matches: number; // how many matches were still being played at the start of this minute
+}
+
+// The average chests opened in each minute of a match. Each match only counts for the minutes it lasted,
+// and its last, partial minute counts for the part it lasted, so early eliminations do not pull the later minutes down.
+export function minuteBars(matches: Match[], includeSquad: boolean): MinuteBar[] {
+  const timed = timedMatches(matches);
+  const length = Math.ceil(
+    Math.max(0, ...timed.map((m) => m.timeline!.endSeconds)) / 60,
+  );
+  const bars = Array.from({ length }, (_, minute) => ({
+    minute,
+    you: 0,
+    squad: 0,
+    matches: 0,
+    played: 0, // minutes of play in this slot, summed over matches
+  }));
+  for (const m of timed) {
+    const end = m.timeline!.endSeconds;
+    for (const bar of bars) {
+      const played = Math.min(60, end - bar.minute * 60) / 60;
+      if (played <= 0) break;
+      bar.played += played;
+      bar.matches++;
+    }
+    const { you, squad } = chestTimes(m, includeSquad);
+    const slot = (t: number) =>
+      bars[Math.min(length - 1, Math.floor(Math.max(0, t) / 60))];
+    for (const t of you) slot(t).you++;
+    for (const t of squad) slot(t).squad++;
+  }
+  return bars.map(({ played, ...bar }) => ({
+    ...bar,
+    you: played > 0 ? bar.you / played : 0,
+    squad: played > 0 ? bar.squad / played : 0,
+  }));
+}
+
+// A match's running total of chests, as [seconds, chests] corners of a step line from the match start to the replay's end.
+export interface RunningLine {
+  key: string; // matchKey of its match
+  title: string;
+  points: [number, number][];
+}
+
+// Every match's running total, plus the average running total of the matches still being played at each moment.
+// The average stops once fewer than `few` matches are left, where one long match would swing it.
+export function runningTotals(
+  matches: Match[],
+  includeSquad: boolean,
+  step = 15, // seconds between points of the average line
+  few = 3,
+) {
+  const timed = timedMatches(matches);
+  const lines: RunningLine[] = timed.map((m) => {
+    const { you, squad } = chestTimes(m, includeSquad);
+    const times = [...you, ...squad].sort((a, b) => a - b);
+    const points: [number, number][] = [[0, 0]];
+    times.forEach((t, i) =>
+      points.push([Math.max(0, t), i], [Math.max(0, t), i + 1]),
+    );
+    points.push([m.timeline!.endSeconds, times.length]);
+    return {
+      key: matchKey(m),
+      title: `${formatDateTime(m.date)} · ${formatMode(m.playlist)}`,
+      points,
+    };
+  });
+  const end = Math.max(0, ...timed.map((m) => m.timeline!.endSeconds));
+  const average: [number, number][] = [];
+  for (let t = 0; t <= end; t += step) {
+    const alive = lines.filter((l) => l.points.at(-1)![0] >= t);
+    if (alive.length < Math.min(few, lines.length) || alive.length === 0) break;
+    const at = (l: RunningLine) => l.points.filter(([s]) => s <= t).at(-1)![1];
+    average.push([t, alive.reduce((sum, l) => sum + at(l), 0) / alive.length]);
+  }
+  return { lines, average, endSeconds: end };
+}
+
 // Self-check, dev only: two made-up matches with known answers.
 if (import.meta.env.DEV) {
   const match = (you: number, team: number, seconds: number, date: string) =>
@@ -178,5 +296,28 @@ if (import.meta.env.DEV) {
       solo.opened + solo.broken === solo.byYou &&
       solo.teamOpened + solo.teamBroken === solo.teammates,
     "summarize() self-check failed",
+  );
+  // A lasts 2 minutes with chests at 0:10 and 1:10; B lasts 1.5 minutes with chests at 0:30 and 0:31 and a teammate's at 1:20.
+  const timed = (end: number, mine: number[], team: number[]) =>
+    ({
+      ...match(mine.length, team.length, end, "2026-12-01T00:00:00Z"),
+      timeline: { from: "match", endSeconds: end, searched: mine, broken: [], teamSearched: team, teamBroken: [] },
+    }) as Match;
+  const pair = [timed(120, [10, 70], []), timed(90, [30, 31], [80])];
+  const minutes = minuteBars(pair, true);
+  const running = runningTotals(pair, false, 60);
+  console.assert(
+    minutes.length === 2 &&
+      minutes[0].you === 1.5 && // 3 chests over 2 match-minutes
+      minutes[0].matches === 2 &&
+      Math.abs(minutes[1].you - 1 / 1.5) < 1e-9 && // 1 chest over 1 + 0.5 match-minutes
+      Math.abs(minutes[1].squad - 1 / 1.5) < 1e-9 &&
+      minuteBars(pair, false)[1].squad === 0 &&
+      // at 0:00 both have 0; at 1:00 A has 1 and B has 2; at 2:00 only A is still playing, so the average stops
+      running.average.map(([, n]) => n).join() === "0,1.5" &&
+      runningTotals(pair, false, 60, 1).average.map(([, n]) => n).join() === "0,1.5,2" &&
+      minuteBars([{ ...pair[0], timeline: undefined }], true).length === 0 &&
+      matchMinutes(pair[1], true, 3).map((x) => `${x.you}/${x.squad}/${x.playing}`).join() === "2/0/true,0/1/true,0/0/false",
+    "minuteBars() / runningTotals() self-check failed",
   );
 }

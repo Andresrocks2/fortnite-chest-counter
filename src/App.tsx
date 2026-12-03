@@ -5,6 +5,8 @@ import { ProgressDialog } from "@/components/progress-dialog";
 import { ReplayPicker } from "@/components/replay-picker";
 import { Hero } from "@/components/hero";
 import { StatTiles } from "@/components/stat-tiles";
+import { MapCard } from "@/components/map-card";
+import { TimelineCard } from "@/components/timeline-card";
 import { UpdateDialog } from "@/components/update-dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -17,12 +19,14 @@ import {
   ReplayTimeout,
 } from "@/lib/parser";
 import {
+  hasEverything,
   loadMatches,
   loadTimedOut,
   mergeMatches,
   saveMatches,
   saveTimedOut,
 } from "@/lib/saved-matches";
+import type { Moment } from "@/lib/map";
 import { loadSettings, saveSettings } from "@/lib/settings";
 import { summarize } from "@/lib/stats";
 import type { Issue, Match, ReplayFile } from "@/types/match.types";
@@ -32,6 +36,10 @@ function App() {
   const [files, setFiles] = useState<File[]>([]);
   // every match counted so far, including earlier visits (kept in localStorage)
   const [matches, setMatches] = useState(loadMatches);
+  // the match the chests-over-time card and the map show (matchKey), or undefined for all of them
+  const [picked, setPicked] = useState<string>();
+  // the stretch of match time the chests-over-time chart is pointing at, highlighted on the map
+  const [moment, setMoment] = useState<Moment>();
   // token odds, chests added by hand and the teammates checkbox (kept in localStorage)
   const [settings, setSettings] = useState(loadSettings);
   // whether teammates' chests count towards the totals and the chart, remembered with the other settings
@@ -101,9 +109,12 @@ function App() {
     const recount = settings.recount;
     const sameFile = (file: File) => (f: ReplayFile) =>
       f.fileName === file.name && f.fileSize === file.size;
-    // same name and size as a saved match: already scanned, no need to parse it again (unless recounting)
+    // same name and size as a saved match: already scanned, no need to parse it again (unless recounting,
+    // or the match was saved before chest times and maps existed: read it once more to fill them in)
     const skip = (file: File) =>
-      !recount && (all.some(sameFile(file)) || timedOut.some(sameFile(file)));
+      !recount &&
+      (all.some((m) => sameFile(file)(m) && hasEverything(m)) ||
+        timedOut.some(sameFile(file)));
     // Parse up to PARALLEL replays ahead, but handle the results in file order, so the bookkeeping below stays sequential.
     const parsing: Promise<Match | Error | null>[] = [];
     const start = (i: number) => {
@@ -138,8 +149,14 @@ function App() {
             sameFile(file)(m) ||
             (!!result.matchId && m.matchId === result.matchId),
         );
-        if (old >= 0 && !recount) omitted++;
-        else {
+        if (old >= 0 && !recount && hasEverything(all[old])) omitted++;
+        else if (old >= 0 && !recount) {
+          // saved before chest times and maps existed: keep it as already counted, but with them filled in now
+          all[old] = result;
+          omitted++;
+          saveMatches(all);
+          setMatches([...all]);
+        } else {
           if (old >= 0) {
             all[old] = result;
             recounted++;
@@ -256,6 +273,25 @@ function App() {
           onExport={() => downloadBackup(matches, settings)}
           onImport={importMatches}
         />
+
+        {matches.length > 0 && (
+          <>
+            <TimelineCard
+              matches={matches}
+              includeSquad={includeSquad}
+              picked={picked}
+              onPick={setPicked}
+              onMoment={setMoment}
+            />
+            <MapCard
+              matches={matches}
+              includeSquad={includeSquad}
+              picked={picked}
+              onPick={setPicked}
+              moment={moment}
+            />
+          </>
+        )}
 
         <footer className="pt-2 pb-8 text-center text-xs text-muted-foreground">
           Fortnite Chest Counter is a fan-made tool. It is not affiliated with,

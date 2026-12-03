@@ -17,7 +17,7 @@ import { chartBars, type ChartGroup } from "@/lib/stats";
 import type { Issue, Match } from "@/types/match.types";
 
 // A row of buttons where exactly one is on.
-function Choice<T extends string>({
+export function Choice<T extends string>({
   options,
   value,
   onChange,

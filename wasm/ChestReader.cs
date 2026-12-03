@@ -14,9 +14,10 @@ using Unreal.Core.Contracts;
 using Unreal.Core.Models;
 using Unreal.Core.Models.Enums;
 
-class Player { public uint StateId; public string EpicId; public int? Team; public bool Bot; public FVector Pos; }
+class Player { public uint StateId; public string EpicId; public int? Team; public bool Bot; public FVector Pos; public readonly List<(double Time, FVector Pos)> Route = new(); }
 
-class LootEvent { public double Time; public string Class, Group; public bool Destroyed, InView, NoPawn; public Player Opener; }
+// At: where the chest was, from the chest itself when the replay sends its location, otherwise where its opener stood (OpenerAt).
+class LootEvent { public double Time; public string Class, Group; public bool Destroyed, InView, NoPawn; public Player Opener; public FVector ChestAt, OpenerAt; public FVector At => ChestAt ?? OpenerAt; }
 
 class ChestState { public bool Searched, Destroyed; public Player Pawn; public LootEvent Pending; }
 
@@ -41,6 +42,12 @@ class ChestReader : FortniteReplayReader.ReplayReader
 
     public ChestReader(ParseMode mode, bool debug) : base(null, mode) { this.debug = debug; }
 
+    // Server world seconds, the clock LootEvent.Time uses. MatchStart is null when the replay never sends it.
+    // v43 replays send MatchStartTime (about 17 s into the replay, as the bus sets off) but never AircraftStartTime; older builds may send only the latter.
+    public double? MatchStart { get; private set; }
+    public double? FirstTime { get; private set; }
+    public double LastTime { get; private set; }
+
     public bool RecorderKnown => recorder != 0 && Players.ContainsKey(recorder);
     public Player Me => RecorderKnown ? Players[recorder] : null; // null when the replay does not name its recorder
 
@@ -62,6 +69,9 @@ class ChestReader : FortniteReplayReader.ReplayReader
         {
             case GameState gs:
                 time = gs.ReplicatedWorldTimeSecondsDouble ?? gs.ReplicatedWorldTimeSeconds ?? time;
+                if (time > 0) { FirstTime ??= time; LastTime = Math.Max(LastTime, time); }
+                if (gs.MatchStartTime > 0) MatchStart = gs.MatchStartTime;
+                else if (gs.AircraftStartTime is > 0) MatchStart ??= gs.AircraftStartTime;
                 if (gs.RecorderPlayerState?.Value is > 0) recorder = gs.RecorderPlayerState.Value;
                 break;
             case FortPlayerState s when channelToActor.TryGetValue(channelIndex, out var id):
@@ -73,7 +83,7 @@ class ChestReader : FortniteReplayReader.ReplayReader
             case PlayerPawn pawn when channelToActor.TryGetValue(channelIndex, out var pawnId):
                 // keyed by pawn actor id, not channel: channel numbers are reused when actors leave view
                 if (pawn.PlayerState is > 0) pawnToState[pawnId] = pawn.PlayerState.Value;
-                if (pawn.ReplicatedMovement is { } mv && PlayerOfPawn(pawnId) is { } owner) owner.Pos = mv.Location;
+                if (pawn.ReplicatedMovement is { } mv && PlayerOfPawn(pawnId) is { } owner) { owner.Pos = mv.Location; Track(owner); }
                 break;
         }
         base.OnExportRead(channelIndex, exportGroup);
@@ -175,24 +185,25 @@ class ChestReader : FortniteReplayReader.ReplayReader
         if (pawn != null)
         {
             chest.Pawn = pawn > 0 ? PlayerOfPawn(pawn.Value) : null; // also null when that pawn cannot be matched to a player
-            if (chest.Pending != null && chest.Pawn != null) { chest.Pending.Opener = chest.Pawn; chest.Pending = null; } // opener arrived after the open itself
+            if (chest.Pending != null && chest.Pawn != null) { chest.Pending.Opener = chest.Pawn; chest.Pending.OpenerAt = chest.Pawn.Pos; chest.Pending = null; } // opener arrived after the open itself
         }
         if (searched == false) { chest.Searched = false; chest.Pending = null; } // refilled
         if (destroyed == false) chest.Destroyed = false;
         if (searched == true && !chest.Searched)
         {
             chest.Searched = true;
-            made = new LootEvent { Time = time, Class = name, Opener = chest.Pawn };
+            made = new LootEvent { Time = time, Class = name, Opener = chest.Pawn, OpenerAt = chest.Pawn?.Pos };
         }
         if (destroyed == true && !chest.Destroyed)
         {
             chest.Destroyed = true;
             // Only an update that names a pawn tells us a player did it; a chest opened earlier was already counted.
-            if (!chest.Searched && made == null) made = new LootEvent { Time = time, Class = name, Destroyed = true, Opener = pawn is > 0 ? chest.Pawn : null };
+            if (!chest.Searched && made == null) made = new LootEvent { Time = time, Class = name, Destroyed = true, Opener = pawn is > 0 ? chest.Pawn : null, OpenerAt = pawn is > 0 ? chest.Pawn?.Pos : null };
         }
         if (made != null)
         {
             made.Group = GroupOf(key);
+            made.ChestAt = Channels[channelIndex]?.Actor?.Location;
             made.NoPawn = pawn == null;
             made.InView = !opened; // happened while the recorder could see it, as opposed to coming into view already looted
             Events.Add(made);
@@ -203,6 +214,24 @@ class ChestReader : FortniteReplayReader.ReplayReader
         if (debug && (searched != null || destroyed != null || pawn != null))
             log.AppendLine($"{time,9:F1} {(opened ? "NEW" : "   ")} {key,10} {name,-32} searched={B(searched)} destroyed={B(destroyed)} pawn={pawn?.ToString() ?? "-"} -> {Who(pawn)}"
                 + (made == null ? "" : $"   ==> {(made.Destroyed ? "DESTROYED" : "OPENED")} by {Tag(made.Opener)}"));
+    }
+
+    // The routes of the recorder and their squad, for the map: a point when they have moved 3 m since the last one, at most every 2 s,
+    // and at least every 10 s while they stand still. Other players are not kept, to save memory.
+    void Track(Player p)
+    {
+        var me = Me;
+        // before the match start the recorder stands where they waited for the bus, nowhere on the route
+        if (MatchStart == null || time < MatchStart) return;
+        if (p.Pos == null || me == null || (p != me && (me.Team == null || p.Team != me.Team))) return;
+        if (p.Route.Count > 0)
+        {
+            var (t, at) = p.Route[^1];
+            var dx = p.Pos.X - at.X; var dy = p.Pos.Y - at.Y;
+            var moved = dx * dx + dy * dy >= 300 * 300; // cm
+            if (time - t < 2 || (!moved && time - t < 10)) return;
+        }
+        p.Route.Add((time, p.Pos));
     }
 
     // A building collapse destroys its chests with no SearchingPawn, and buildings do not record who damaged them,

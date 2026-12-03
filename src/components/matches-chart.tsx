@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 // 37 -> 40, 114 -> 150: an axis top that is a clean number close above the tallest bar, so the bars fill the plot.
 // Even only, so the middle label (top / 2) is a whole number of chests.
-const niceCeil =(value: number) => {
+export const niceCeil = (value: number) => {
   const step = 10 ** Math.floor(Math.log10(value));
   return (
     [1, 1.5, 2, 3, 4, 5, 6, 8, 10]
